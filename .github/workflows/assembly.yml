@@ -158,7 +158,6 @@ jobs:
 
       - name: Assemble truck
         run: |
-          exit 1
           mkdir -p build
           echo "Chassis" > build/truck.txt
           echo "Engine" >> build/truck.txt

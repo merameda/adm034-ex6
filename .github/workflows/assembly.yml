@@ -24,6 +24,15 @@ jobs:
       - name: Print start message
         run: echo "Starting assembly of the vehicles"
 
+      - name: Dump github context
+        env:
+          REF: ${{ github.ref }}
+          REF_NAME: ${{ github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          jq -n --arg ref "$REF" --arg ref_name "$REF_NAME" --arg event_name "$EVENT_NAME" --arg actor "$ACTOR" '$ARGS.named'
+
       - name: Write version to summary
         run: |
           echo "App Version: ${{ vars.APP_VERSION }}" >> $GITHUB_STEP_SUMMARY

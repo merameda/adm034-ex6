@@ -48,6 +48,9 @@ jobs:
     env:
       ASSEMBLY_PLANT: "Factory B"
     outputs:
+      tag: ${{ steps.passport.outputs.tag }}
+      lines: ${{ steps.passport.outputs.lines }}
+      finished: ${{ steps.passport.outputs.finished }}
       car_tag: ${{ steps.tag_step.outputs.car_tag }}
     steps:
       - name: Print assembly plant
@@ -91,10 +94,20 @@ jobs:
 
       - name: Echo it
         run: echo "FOO is [$FOO]"
+      - name: Record build passport
+        id: passport
+        run: |
+          echo "tag=car-build-$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+          echo "lines=$(wc -l < build/car.txt)" >> "$GITHUB_OUTPUT"
+          echo "finished=$(date -u +%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
 
   build_motorbike:
     needs: start
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.passport.outputs.tag }}
+      lines: ${{ steps.passport.outputs.lines }}
+      finished: ${{ steps.passport.outputs.finished }}
     steps:
       - name: Print assembly plant
         run: |
@@ -124,10 +137,20 @@ jobs:
             build/motorbike.txt
             build/spare_parts_motorbike.txt
           retention-days: 1
+      - name: Record build passport
+        id: passport
+        run: |
+          echo "tag=motorbike-build-$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+          echo "lines=$(wc -l < build/motorbike.txt)" >> "$GITHUB_OUTPUT"
+          echo "finished=$(date -u +%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
 
   build_truck:
     needs: start
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.passport.outputs.tag }}
+      lines: ${{ steps.passport.outputs.lines }}
+      finished: ${{ steps.passport.outputs.finished }}
     steps:
       - name: Print assembly plant
         run: |
@@ -156,6 +179,12 @@ jobs:
             build/truck.txt
             build/spare_parts_truck.txt
           retention-days: 1
+      - name: Record build passport
+        id: passport
+        run: |
+          echo "tag=truck-build-$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+          echo "lines=$(wc -l < build/truck.txt)" >> "$GITHUB_OUTPUT"
+          echo "finished=$(date -u +%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
 
   test_car:
     needs: build_car
@@ -360,3 +389,30 @@ jobs:
       - name: Deployment complete
         if: always()
         run: echo "Deployment attempt complete for truck"
+
+  passport:
+    needs: [build_car, build_motorbike, build_truck]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Write passport summary
+        env:
+          CAR_TAG: ${{ needs.build_car.outputs.tag || 'missing' }}
+          CAR_LINES: ${{ needs.build_car.outputs.lines || 'missing' }}
+          CAR_FINISHED: ${{ needs.build_car.outputs.finished || 'missing' }}
+          MOTORBIKE_TAG: ${{ needs.build_motorbike.outputs.tag || 'missing' }}
+          MOTORBIKE_LINES: ${{ needs.build_motorbike.outputs.lines || 'missing' }}
+          MOTORBIKE_FINISHED: ${{ needs.build_motorbike.outputs.finished || 'missing' }}
+          TRUCK_TAG: ${{ needs.build_truck.outputs.tag || 'missing' }}
+          TRUCK_LINES: ${{ needs.build_truck.outputs.lines || 'missing' }}
+          TRUCK_FINISHED: ${{ needs.build_truck.outputs.finished || 'missing' }}
+        run: |
+          {
+            echo "## Build passports"
+            printf 'Commit: %s, started by %s\n\n' "${GITHUB_SHA:0:7}" "$GITHUB_ACTOR"
+            echo '| Vehicle | Tag | Lines | Finished (UTC) |'
+            echo '| --- | --- | --- | --- |'
+            printf '| Car | %s | %s | %s |\n' "$CAR_TAG" "$CAR_LINES" "$CAR_FINISHED"
+            printf '| Motorbike | %s | %s | %s |\n' "$MOTORBIKE_TAG" "$MOTORBIKE_LINES" "$MOTORBIKE_FINISHED"
+            printf '| Truck | %s | %s | %s |\n' "$TRUCK_TAG" "$TRUCK_LINES" "$TRUCK_FINISHED"
+          } >> "$GITHUB_STEP_SUMMARY"
